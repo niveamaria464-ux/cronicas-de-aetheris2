@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Crônicas de Aetheris — RPG Life-Sim Online</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #151b2b;
+      --panel-bg: rgba(24, 31, 48, 0.86);
+      --gold: #f5d076;
+      --celestial: #7dd3fc;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-dark);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    .font-rpg { font-family: 'Cinzel', serif; }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Genshin-inspired Celestial Glass UI */
+    .panel-glass {
+      background: linear-gradient(165deg, rgba(32, 41, 64, 0.9) 0%, rgba(20, 26, 42, 0.92) 100%);
+      border: 1px solid rgba(245, 208, 118, 0.45);
+      box-shadow: 0 10px 30px rgba(7, 11, 22, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    .btn-rpg {
+      background: linear-gradient(180deg, #f6e2a6 0%, #d4af5a 100%);
+      border: 1px solid #fffbeb;
+      color: #271f10;
+      font-weight: 700;
+      transition: all 0.16s ease;
+      box-shadow: 0 3px 10px rgba(212, 175, 90, 0.25);
+    }
+    .btn-rpg:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fef3c7 0%, #e5c16c 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(245, 208, 118, 0.45);
+    }
+    .btn-rpg:active:not(:disabled) { transform: translateY(0); }
+    .btn-rpg:disabled { opacity: 0.42; cursor: not-allowed; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(0,0,0,0.15); }
+    ::-webkit-scrollbar-thumb { background: rgba(245, 208, 118, 0.45); border-radius: 4px; }
+    @keyframes fadeInOut {
+      0% { opacity: 0; transform: translateY(8px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-8px); }
+    }
+    .toast-anim { animation: fadeInOut 3s ease forwards; }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#151b2b]">
+
+  <!-- ==================== GAME CANVAS ==================== -->
+  <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+  <!-- ==================== START / CHARACTER CREATION OVERLAY ==================== -->
+  <div id="startScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,#2a4365_0%,#111827_75%)]">
+    <div class="panel-glass w-full max-w-lg rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+      <div class="absolute -top-24 -left-24 w-56 h-56 bg-sky-400/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-56 h-56 bg-amber-300/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-400/15 border border-sky-300/40 text-sky-200 text-xs font-semibold tracking-wider uppercase mb-3">
+        <span>✦</span> Reino de Aetheris • Aventura Online
+      </div>
+
+      <h1 class="font-rpg text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-400 drop-shadow mb-2">
+        Crônicas de Aetheris
+      </h1>
+      <p class="text-sm text-slate-200/90 mb-6">
+        Explore campos banhados pelo sol, colete relíquias elementais, forje armas lendárias e cumpra contratos da Guilda ao lado de outros viajantes.
+      </p>
+
+      <div class="text-left space-y-4 mb-6">
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-amber-200 font-semibold mb-1.5">Nome do Viajante</label>
+          <input id="playerNameInput" type="text" maxlength="16" placeholder="Ex: Aether" value="Viajante"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900/60 border border-amber-300/35 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300 text-sm" />
+        </div>
+
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-amber-200 font-semibold mb-1.5">Visão Elemental (Classe)</label>
+          <div class="grid grid-cols-3 gap-2.5" id="classSelector">
+            <button type="button" data-class="Guerreiro" class="class-btn active p-3 rounded-2xl border-2 border-amber-300 bg-rose-500/20 text-center transition">
+              <div class="text-2xl mb-1">🔥</div>
+              <div class="text-xs font-bold text-rose-200">Pyro • Espadachim</div>
+              <div class="text-[10px] text-slate-300">+HP & Dano</div>
+            </button>
+            <button type="button" data-class="Alquimista" class="class-btn p-3 rounded-2xl border border-slate-500/60 bg-slate-900/40 text-center transition hover:border-emerald-300/70">
+              <div class="text-2xl mb-1">🍃</div>
+              <div class="text-xs font-bold text-emerald-200">Anemo • Alquimista</div>
+              <div class="text-[10px] text-slate-300">+Vigor & Coleta</div>
+            </button>
+            <button type="button" data-class="Arcanista" class="class-btn p-3 rounded-2xl border border-slate-500/60 bg-slate-900/40 text-center transition hover:border-indigo-300/70">
+              <div class="text-2xl mb-1">⚡</div>
+              <div class="text-xs font-bold text-indigo-200">Electro • Arcanista</div>
+              <div class="text-[10px] text-slate-300">+Alcance & XP</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button id="startBtn" class="btn-rpg w-full py-3.5 rounded-2xl font-rpg font-bold text-base tracking-widest uppercase shadow-lg">
+        Iniciar Jornada
+      </button>
+      <div class="mt-3 text-[11px] text-slate-300 flex items-center justify-center gap-3">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/15">WASD</kbd> Mover</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/15">E</kbd> Interagir</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/15">Espaço</kbd> Atacar</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/15">C</kbd> Síntese</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOP HUD ==================== -->
+  <div id="hudTop" class="hidden fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3 flex items-start justify-between gap-2 pointer-events-none">
+    <!-- Left: Player Stats -->
+    <div class="panel-glass rounded-2xl p-2.5 sm:p-3 w-56 sm:w-64 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="hudClassIcon" class="text-lg">🔥</span>
+          <div class="truncate">
+            <div id="hudPlayerName" class="text-xs font-bold text-amber-100 truncate">Viajante</div>
+            <div id="hudRank" class="text-[10px] text-sky-200 font-medium">Nv. 1 • Novato</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 bg-amber-300/15 border border-amber-300/40 rounded-full px-2.5 py-0.5">
+          <span class="text-xs">🪙</span>
+          <span id="hudGold" class="text-xs font-bold text-amber-200">60</span>
+        </div>
+      </div>
+
+      <!-- HP Bar -->
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] w-7 text-emerald-300 font-bold">HP</span>
+          <div class="flex-1 h-2.5 rounded-full bg-slate-950/70 overflow-hidden border border-emerald-400/30">
+            <div id="hpBar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+          <span id="hpText" class="text-[10px] w-11 text-right text-slate-200">130/130</span>
+        </div>
+        <!-- Energy Bar -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] w-7 text-amber-300 font-bold">VIG</span>
+          <div class="flex-1 h-2.5 rounded-full bg-slate-950/70 overflow-hidden border border-amber-400/30">
+            <div id="enBar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150" style="width: 100%"></div>
+          </div>
+          <span id="enText" class="text-[10px] w-11 text-right text-slate-200">100/100</span>
+        </div>
+        <!-- XP Bar -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] w-7 text-sky-300 font-bold">EXP</span>
+          <div class="flex-1 h-1.5 rounded-full bg-slate-950/70 overflow-hidden border border-sky-400/30">
+            <div id="xpBar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-200" style="width: 0%"></div>
+          </div>
+          <span id="xpText" class="text-[10px] w-11 text-right text-slate-300">0/60</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Zone & Time -->
+    <div class="panel-glass rounded-full px-5 py-2 text-center hidden md:block pointer-events-auto">
+      <div id="hudZone" class="font-rpg text-xs font-bold tracking-wider text-amber-200">Cidade de Mond-Aether</div>
+      <div class="flex items-center justify-center gap-2 text-[11px] text-slate-100 mt-0.5">
+        <span id="hudDayIcon">☀️</span>
+        <span id="hudDay">Dia 1</span>
+        <span class="text-slate-400">•</span>
+        <span id="hudTime">08:00</span>
+        <span class="text-slate-400">•</span>
+        <span id="onlineBadge" class="inline-flex items-center gap-1 text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+          <span id="onlineCount">4</span> viajantes
+        </span>
+      </div>
+    </div>
+
+    <!-- Right: Active Quest & Quick Actions -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="panel-glass rounded-2xl p-2.5 w-48 sm:w-56">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-amber-200">✦ Missão Ativa</span>
+          <span id="hudRep" class="text-[10px] text-sky-300 font-semibold">Rep: 0</span>
+        </div>
+        <div id="hudQuestTitle" class="text-[11px] font-semibold text-white leading-tight">Fale com a Guilda de Aventureiros</div>
+        <div id="hudQuestProgress" class="text-[10px] text-amber-200/90 mt-0.5">Praça Central (Norte)</div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnCraft" title="Síntese Alquímica (C)" class="btn-rpg rounded-xl px-2.5 py-1.5 text-xs flex items-center gap-1">
+          <span>⚗️</span> <span class="hidden sm:inline">Síntese</span>
+        </button>
+        <button id="btnMap" title="Teleporte" class="btn-rpg rounded-xl px-2.5 py-1.5 text-xs flex items-center gap-1">
+          <span>🧭</span> <span class="hidden sm:inline">Mapa</span>
+        </button>
+        <button id="btnMulti" title="Multiplayer com Amigos" class="btn-rpg rounded-xl px-2.5 py-1.5 text-xs flex items-center gap-1">
+          <span>🌐</span> <span class="hidden sm:inline">Sala</span>
+        </button>
+        <button id="btnMute" title="Som" class="btn-rpg rounded-xl px-2.5 py-1.5 text-xs">
+          🔊
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastContainer" class="fixed top-24 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+  <!-- ==================== INTERACTION PROMPT ==================== -->
+  <div id="interactPrompt" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div class="panel-glass px-4 py-1.5 rounded-full text-xs font-semibold text-amber-100 flex items-center gap-2 border border-amber-300/60 shadow-lg">
+      <kbd class="px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 font-bold">E</kbd>
+      <span id="interactText">Interagir</span>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM HUD: HOTBAR & CHAT ==================== -->
+  <div id="hudBottom" class="hidden fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-3 flex items-end justify-between gap-2 pointer-events-none">
+    <!-- Chat Box -->
+    <div class="panel-glass rounded-2xl p-2.5 w-48 sm:w-64 pointer-events-auto hidden sm:block">
+      <div id="chatLog" class="h-16 overflow-y-auto text-[11px] space-y-1 mb-1.5 pr-1">
+        <div class="text-amber-200">[Guilda] Bem-vindo a Aetheris, Viajante!</div>
+      </div>
+      <div class="flex gap-1">
+        <input id="chatInput" type="text" maxlength="60" placeholder="Mensagem no mundo..."
+          class="flex-1 px-2.5 py-1 rounded-lg bg-slate-950/60 border border-slate-500/50 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-amber-300" />
+        <button id="chatSendBtn" class="btn-rpg px-2.5 py-1 rounded-lg text-[11px]">↵</button>
+      </div>
+    </div>
+
+    <!-- Hotbar -->
+    <div class="panel-glass rounded-2xl p-1.5 flex items-center gap-1.5 pointer-events-auto mx-auto sm:mx-0">
+      <button data-slot="0" class="hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900/60 border border-amber-300/40 hover:border-amber-200 flex flex-col items-center justify-center relative transition">
+        <span class="text-lg" id="slotIcon0">🧪</span>
+        <span class="text-[9px] font-bold text-white absolute bottom-0.5 right-1.5" id="slotQty0">2</span>
+        <span class="text-[8px] text-amber-200/80 absolute top-0.5 left-1.5">1</span>
+      </button>
+      <button data-slot="1" class="hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900/60 border border-slate-500/40 hover:border-amber-200 flex flex-col items-center justify-center relative transition">
+        <span class="text-lg" id="slotIcon1">⚗️</span>
+        <span class="text-[9px] font-bold text-white absolute bottom-0.5 right-1.5" id="slotQty1">1</span>
+        <span class="text-[8px] text-amber-200/80 absolute top-0.5 left-1.5">2</span>
+      </button>
+      <button data-slot="2" class="hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900/60 border border-slate-500/40 hover:border-amber-200 flex flex-col items-center justify-center relative transition">
+        <span class="text-lg" id="slotIcon2">🌿</span>
+        <span class="text-[9px] font-bold text-white absolute bottom-0.5 right-1.5" id="slotQty2">0</span>
+        <span class="text-[8px] text-amber-200/80 absolute top-0.5 left-1.5">3</span>
+      </button>
+      <button data-slot="3" class="hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900/60 border border-slate-500/40 hover:border-amber-200 flex flex-col items-center justify-center relative transition">
+        <span class="text-lg" id="slotIcon3">🪵</span>
+        <span class="text-[9px] font-bold text-white absolute bottom-0.5 right-1.5" id="slotQty3">0</span>
+        <span class="text-[8px] text-amber-200/80 absolute top-0.5 left-1.5">4</span>
+      </button>
+      <button data-slot="4" class="hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-900/60 border border-slate-500/40 hover:border-amber-200 flex flex-col items-center justify-center relative transition">
+        <span class="text-lg" id="slotIcon4">💎</span>
+        <span class="text-[9px] font-bold text-white absolute bottom-0.5 right-1.5" id="slotQty4">0</span>
+        <span class="text-[8px] text-amber-200/80 absolute top-0.5 left-1.5">5</span>
+      </button>
+    </div>
+
+    <!-- Mobile / Quick Attack & Emote Controls -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnEmote" class="btn-rpg rounded-2xl px-3 py-2.5 text-xs" title="Saudação">✨</button>
+      <button id="btnAttack" class="btn-rpg rounded-2xl px-3.5 py-2.5 text-xs sm:hidden">⚔️</button>
+      <button id="btnInteractMobile" class="btn-rpg rounded-2xl px-3.5 py-2.5 text-xs sm:hidden">E</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONTAINER ==================== -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel-glass w-full max-w-md rounded-3xl p-5 relative max-h-[85vh] overflow-y-auto">
+      <button id="modalClose" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center font-bold">✕</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CRÔNICAS DE AETHERIS - GENSHIN / ANIME CEL-SHADED EDITION
+    // =========================================================================
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const WORLD_W = 1280;
+    const WORLD_H = 820;
+
+    // ---------------- AUDIO SYNTHESIZER ----------------
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+      },
+      play(type) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'step') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(125, now);
+          osc.frequency.exponentialRampToValueAtTime(65, now + 0.05);
+          gain.gain.setValueAtTime(0.025, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start(now); osc.stop(now + 0.05);
+        } else if (type === 'slash') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now); osc.stop(now + 0.14);
+        } else if (type === 'hit') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.1);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'gather') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(1046, now + 0.14);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.start(now); osc.stop(now + 0.15);
+        } else if (type === 'heal') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.28);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'levelup') {
+          [587.33, 739.99, 880, 1174.66].forEach((freq, i) => {
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'sine';
+            o.connect(g); g.connect(this.ctx.destination);
+            o.frequency.setValueAtTime(freq, now + i * 0.08);
+            g.gain.setValueAtTime(0.09, now + i * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.28);
+            o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.28);
+          });
+        }
+      }
+    };
+
+    // ---------------- PAINTERLY ANIME TEXTURES ----------------
+    const Textures = {};
+    function makeTile(size, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const g = c.getContext('2d');
+      drawFn(g, size);
+      return c;
+    }
+
+    function initTextures() {
+      // Lush sunlit Mondstadt-style meadow grass
+      Textures.grassTown = makeTile(64, (g, s) => {
+        g.fillStyle = '#58a856';
+        g.fillRect(0, 0, s, s);
+        // Soft painterly patches
+        g.fillStyle = '#65b860';
+        g.beginPath(); g.arc(18, 22, 16, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#4d964b';
+        g.beginPath(); g.arc(48, 46, 14, 0, Math.PI * 2); g.fill();
+        // Stylized grass tufts
+        g.strokeStyle = '#7cd173';
+        g.lineWidth = 1.5;
+        [[12, 18], [38, 14], [26, 48], [52, 30]].forEach(([bx, by]) => {
+          g.beginPath();
+          g.moveTo(bx, by); g.lineTo(bx - 2, by - 5);
+          g.moveTo(bx + 2, by); g.lineTo(bx + 4, by - 4);
+          g.stroke();
+        });
+        // Dandelions & Windwheel asters
+        if (Math.random() < 0.45) {
+          g.fillStyle = '#fef08a';
+          g.beginPath(); g.arc(16, 40, 2.2, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath(); g.arc(46, 18, 2, 0, Math.PI * 2); g.fill();
+        }
+      });
+
+      // Whispering Woods emerald turf
+      Textures.grassForest = makeTile(64, (g, s) => {
+        g.fillStyle = '#2d7a5e';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#368f6e';
+        g.beginPath(); g.arc(24, 24, 18, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#23634c';
+        g.beginPath(); g.arc(48, 50, 15, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#6ee7b7';
+        g.fillRect(14, 20, 2, 4);
+        g.fillRect(42, 36, 2, 4);
+      });
+
+      // White-gold limestone plaza tiles (Mondstadt / Fontaine style)
+      Textures.cobble = makeTile(64, (g, s) => {
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(0, 0, s, s);
+        const stones = [
+          [2, 2, 28, 28], [33, 2, 29, 28],
+          [2, 33, 28, 29], [33, 33, 29, 29]
+        ];
+        stones.forEach(([x, y, w, h], idx) => {
+          g.fillStyle = idx % 2 === 0 ? '#f1f5f9' : '#e2e8f0';
+          g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill();
+          g.strokeStyle = '#94a3b8';
+          g.lineWidth = 1;
+          g.stroke();
+          // Gold filigree corner dot
+          g.fillStyle = 'rgba(217, 119, 6, 0.35)';
+          g.fillRect(x + 3, y + 3, 2, 2);
+        });
+      });
+
+      // Celestia / Domain Ruin marble floor
+      Textures.dungeonTile = makeTile(64, (g, s) => {
+        g.fillStyle = '#242b42';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#2e3754';
+        g.beginPath(); g.roundRect(3, 3, s - 6, s - 6, 6); g.fill();
+        g.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+        g.lineWidth = 1.5;
+        g.strokeRect(5, 5, s - 10, s - 10);
+      });
+    }
+
+    // ---------------- AMBIENT PARTICLES (Dandelion seeds & Anemo wisps) ----------------
+    let ambientParticles = [];
+    function initAmbient() {
+      ambientParticles = [];
+      for (let i = 0; i < 40; i++) {
+        ambientParticles.push({
+          x: Math.random() * WORLD_W,
+          y: Math.random() * WORLD_H,
+          size: 2 + Math.random() * 2.5,
+          phase: Math.random() * Math.PI * 2,
+          type: Math.random() > 0.45 ? 'dandelion' : 'wisp'
+        });
+      }
+    }
+    initTextures();
+    initAmbient();
+
+    // ---------------- GAME STATE & CONSTANTS ----------------
+    const ZONES = {
+      town: { name: 'Cidade de Mond-Aether', spawn: { x: 640, y: 430 } },
+      forest: { name: 'Bosque do Vento', spawn: { x: 640, y: 700 } },
+      dungeon: { name: 'Domínio das Runas', spawn: { x: 640, y: 700 } }
+    };
+
+    const RANKS = [
+      { minRep: 0, title: 'Novato', color: '#e2e8f0', aura: false },
+      { minRep: 30, title: 'Aventureiro', color: '#7dd3fc', aura: true },
+      { minRep: 80, title: 'Veterano', color: '#c084fc', aura: true },
+      { minRep: 150, title: 'Campeão', color: '#fde047', aura: true }
+    ];
+
+    const CLASSES = {
+      Guerreiro: { icon: '🔥', element: 'Pyro', color: '#fb7185', slashColor: '#fb7185', hpBonus: 30, enBonus: 0, dmgBonus: 7, rangeBonus: 0, xpMult: 1 },
+      Alquimista: { icon: '🍃', element: 'Anemo', color: '#34d399', slashColor: '#6ee7b7', hpBonus: 0, enBonus: 30, dmgBonus: 2, rangeBonus: 8, xpMult: 1 },
+      Arcanista: { icon: '⚡', element: 'Electro', color: '#a78bfa', slashColor: '#c4b5fd', hpBonus: 0, enBonus: 15, dmgBonus: 4, rangeBonus: 26, xpMult: 1.25 }
+    };
+
+    const QUEST_POOL = [
+      { id: 'q_herbs', title: 'Colher 3 Flores de Cecília', targetType: 'herb', target: 3, rewardGold: 45, rewardXp: 35, rewardRep: 15 },
+      { id: 'q_wood', title: 'Coletar 3 Madeiras de Pinho', targetType: 'wood', target: 3, rewardGold: 50, rewardXp: 40, rewardRep: 15 },
+      { id: 'q_crystal', title: 'Extrair 2 Cristais Elementais', targetType: 'crystal', target: 2, rewardGold: 65, rewardXp: 50, rewardRep: 20 },
+      { id: 'q_slime', title: 'Purificar 3 Criaturas no Domínio', targetType: 'kill', target: 3, rewardGold: 85, rewardXp: 65, rewardRep: 25 }
+    ];
+
+    let state = {
+      started: false,
+      zone: 'town',
+      day: 1,
+      timeMinutes: 9 * 60,
+      paused: false,
+      hitstop: 0,
+      screenShake: 0,
+      selectedClass: 'Guerreiro',
+      player: {
+        name: 'Viajante',
+        cls: 'Guerreiro',
+        x: 640,
+        y: 430,
+        facing: { x: 0, y: 1 },
+        level: 1,
+        xp: 0,
+        xpMax: 60,
+        hp: 130,
+        hpMax: 130,
+        en: 100,
+        enMax: 100,
+        gold: 60,
+        rep: 0,
+        weaponTier: 1,
+        amulet: false,
+        attackCooldown: 0,
+        attackAnim: 0,
+        invuln: 0,
+        stepTimer: 0,
+        walkPhase: 0,
+        chatBubble: '',
+        chatTimer: 0
+      },
+      inv: { potionHp: 2, potionEn: 1, herb: 0, wood: 0, crystal: 0, essence: 0 },
+      quest: null,
+      resources: [],
+      enemies: [],
+      particles: [],
+      floatingTexts: [],
+      peers: [],
+      remotePlayers: {},
+      peerId: 'p_' + Math.random().toString(36).slice(2, 9),
+      roomCode: 'AETHERIS-1',
+      multiSyncTimer: 0,
+      keys: {}
+    };
+
+    const TOWN_NPCS = [
+      { id: 'blacksmith', name: 'Ferreiro Wagner', icon: '⚒️', x: 320, y: 315, color: '#fb7185', hair: '#334155', outfit: '#9f1239' },
+      { id: 'alchemist', name: 'Alquimista Sucrose', icon: '🧪', x: 960, y: 315, color: '#34d399', hair: '#6ee7b7', outfit: '#065f46' },
+      { id: 'board', name: 'Guilda de Aventureiros', icon: '✦', x: 640, y: 245, color: '#fde047', hair: '#b91c1c', outfit: '#1e293b' },
+      { id: 'inn', name: 'Estátua dos Sete', icon: '🗽', x: 640, y: 585, color: '#38bdf8', hair: '#f8fafc', outfit: '#0284c7' }
+    ];
+
+    const PORTALS = {
+      town: [
+        { to: 'forest', label: 'Bosque do Vento', icon: '🍃', x: 170, y: 555, w: 120, h: 48, spawn: { x: 1050, y: 400 } },
+        { to: 'dungeon', label: 'Domínio das Runas', icon: '💠', x: 990, y: 555, w: 125, h: 48, spawn: { x: 640, y: 690 } }
+      ],
+      forest: [
+        { to: 'town', label: 'Cidade de Mond-Aether', icon: '🏰', x: 1110, y: 360, w: 105, h: 90, spawn: { x: 240, y: 520 } }
+      ],
+      dungeon: [
+        { to: 'town', label: 'Cidade de Mond-Aether', icon: '🏰', x: 575, y: 745, w: 130, h: 50, spawn: { x: 1030, y: 520 } }
+      ]
+    };
+
+    function initPeers() {
+      state.peers = [
+        { name: 'Lumine', cls: 'Arcanista', x: 520, y: 375, tx: 520, ty: 375, wait: 2, bubble: 'Ad astra abyssosque!', bt: 5 },
+        { name: 'Diluc', cls: 'Guerreiro', x: 765, y: 395, tx: 765, ty: 395, wait: 3, bubble: '', bt: 0 },
+        { name: 'Venti', cls: 'Alquimista', x: 870, y: 345, tx: 870, ty: 345, wait: 1.5, bubble: 'Ehe~ ♪', bt: 6 }
+      ];
+      initMultiplayerSync();
+    }
+
+    // ---------------- UI HELPERS, PROGRESSION & SAVE ----------------
+    function getRank(rep) {
+      let current = RANKS[0];
+      for (const r of RANKS) {
+        if (rep >= r.minRep) current = r;
+      }
+      return current;
+    }
+
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      state.paused = true;
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+      state.paused = false;
+    }
+
+    function toast(msg, colorClass = 'text-amber-100') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast-anim panel-glass px-4 py-2 rounded-full text-xs font-semibold ${colorClass} border border-amber-300/50`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function addChat(author, text, isSystem = false) {
+      const log = document.getElementById('chatLog');
+      if (!log) return;
+      const div = document.createElement('div');
+      div.className = isSystem ? 'text-sky-200' : 'text-slate-100';
+      div.textContent = `[${author}] ${text}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function addFloatingText(x, y, text, color = '#ffffff') {
+      state.floatingTexts.push({ x, y, text, color, vy: -36, life: 1.0 });
+    }
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 35 + Math.random() * 90;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color,
+          size: 2 + Math.random() * 3,
+          life: 0.45 + Math.random() * 0.3
+        });
+      }
+    }
+
+    function advanceQuest(targetType, amount) {
+      if (!state.quest || state.quest.targetType !== targetType) return;
+      const prev = state.quest.progress;
+      state.quest.progress = Math.min(state.quest.target, state.quest.progress + amount);
+      if (state.quest.progress >= state.quest.target && prev < state.quest.target) {
+        AudioSys.play('levelup');
+        toast(`✔ Comissão concluída! Vá à Guilda de Aventureiros.`, 'text-emerald-200');
+      }
+    }
+
+    function gainXp(amount) {
+      const p = state.player;
+      const mult = CLASSES[p.cls]?.xpMult || 1;
+      p.xp += Math.round(amount * mult);
+      while (p.xp >= p.xpMax) {
+        p.xp -= p.xpMax;
+        p.level += 1;
+        p.xpMax = Math.round(p.xpMax * 1.35);
+        p.hpMax += 15;
+        p.hp = p.hpMax;
+        p.enMax += 10;
+        p.en = p.enMax;
+        AudioSys.play('levelup');
+        toast(`✦ Subiu para o Nível ${p.level}!`, 'text-amber-200');
+        addFloatingText(p.x, p.y - 36, `NÍVEL ${p.level}!`, '#fde047');
+      }
+    }
+
+    function spawnForestResources() {
+      const defs = [
+        { type: 'herb', name: 'Flor de Cecília', icon: '🌿', color: '#6ee7b7', cost: 10 },
+        { type: 'wood', name: 'Madeira de Pinho', icon: '🪵', color: '#fdba74', cost: 14 },
+        { type: 'crystal', name: 'Cristal Elemental', icon: '💎', color: '#7dd3fc', cost: 18 }
+      ];
+      state.resources = [];
+      for (let i = 0; i < 15; i++) {
+        const d = defs[i % defs.length];
+        state.resources.push({
+          ...d,
+          x: 240 + Math.random() * 820,
+          y: 190 + Math.random() * 470,
+          alive: true
+        });
+      }
+    }
+
+    function spawnDungeonEnemies() {
+      const kinds = [
+        { kind: 'Slime Anemo', hp: 38, dmg: 9, gold: 14, xp: 18, color: '#34d399' },
+        { kind: 'Guarda das Ruínas', hp: 72, dmg: 16, gold: 28, xp: 34, color: '#f59e0b' },
+        { kind: 'Mago do Abismo', hp: 54, dmg: 14, gold: 24, xp: 28, color: '#a78bfa' }
+      ];
+      state.enemies = [];
+      for (let i = 0; i < 8; i++) {
+        const k = kinds[i % kinds.length];
+        state.enemies.push({
+          ...k,
+          hpMax: k.hp,
+          x: 320 + Math.random() * 640,
+          y: 220 + Math.random() * 380,
+          vx: 0, vy: 0,
+          hitFlash: 0,
+          atkCooldown: 1 + Math.random()
+        });
+      }
+    }
+
+    window.openCraftingModal = function() {
+      const inv = state.inv;
+      openModal(`
+        <h2 class="font-rpg text-xl font-bold text-amber-200 mb-1">⚗️ Bancada de Síntese</h2>
+        <p class="text-xs text-slate-300 mb-4">Combine materiais coletados no Bosque e no Domínio.</p>
+        <div class="space-y-2.5 text-xs">
+          <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-600/50 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-emerald-200">🧪 Poção de Cura (+55 HP)</div>
+              <div class="text-[10px] text-slate-300">Requer: 2 Flores de Cecília (você tem ${inv.herb})</div>
+            </div>
+            <button onclick="craftItem('potionHp')" class="btn-rpg px-3 py-1.5 rounded-xl" ${inv.herb >= 2 ? '' : 'disabled'}>Sintetizar</button>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-600/50 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-amber-200">⚗️ Elixir de Vigor (+60 VIG)</div>
+              <div class="text-[10px] text-slate-300">Requer: 1 Flor + 1 Madeira (você tem ${inv.herb}/${inv.wood})</div>
+            </div>
+            <button onclick="craftItem('potionEn')" class="btn-rpg px-3 py-1.5 rounded-xl" ${inv.herb >= 1 && inv.wood >= 1 ? '' : 'disabled'}>Sintetizar</button>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-600/50 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-sky-200">🪙 Fragmento Refinado (+40 Ouro)</div>
+              <div class="text-[10px] text-slate-300">Requer: 1 Cristal + 1 Essência (você tem ${inv.crystal}/${inv.essence})</div>
+            </div>
+            <button onclick="craftItem('goldPack')" class="btn-rpg px-3 py-1.5 rounded-xl" ${inv.crystal >= 1 && inv.essence >= 1 ? '' : 'disabled'}>Sintetizar</button>
+          </div>
+        </div>
+      `);
+    };
+
+    window.craftItem = function(recipe) {
+      const inv = state.inv;
+      if (recipe === 'potionHp' && inv.herb >= 2) {
+        inv.herb -= 2; inv.potionHp += 1;
+        AudioSys.play('heal'); toast('Poção de Cura sintetizada!', 'text-emerald-200');
+      } else if (recipe === 'potionEn' && inv.herb >= 1 && inv.wood >= 1) {
+        inv.herb -= 1; inv.wood -= 1; inv.potionEn += 1;
+        AudioSys.play('heal'); toast('Elixir de Vigor sintetizado!', 'text-amber-200');
+      } else if (recipe === 'goldPack' && inv.crystal >= 1 && inv.essence >= 1) {
+        inv.crystal -= 1; inv.essence -= 1; state.player.gold += 40;
+        AudioSys.play('gather'); toast('Fragmento refinado: +40 Ouro!', 'text-sky-200');
+      }
+      updateHUD();
+      openCraftingModal();
+    };
+
+    function saveGame() {
+      try {
+        localStorage.setItem('aetheris_save_v1', JSON.stringify({
+          day: state.day,
+          timeMinutes: state.timeMinutes,
+          player: state.player,
+          inv: state.inv,
+          quest: state.quest
+        }));
+      } catch (e) {}
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem('aetheris_save_v1');
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (!data || !data.player) return false;
+        state.day = data.day || 1;
+        state.timeMinutes = data.timeMinutes || 9 * 60;
+        state.player = { ...state.player, ...data.player };
+        state.inv = { ...state.inv, ...data.inv };
+        state.quest = data.quest || null;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateHUD() {
+      const p = state.player;
+      const cls = CLASSES[p.cls] || CLASSES.Guerreiro;
+      const rank = getRank(p.rep);
+
+      document.getElementById('hudClassIcon').textContent = cls.icon;
+      document.getElementById('hudPlayerName').textContent = p.name;
+      document.getElementById('hudRank').textContent = `Nv. ${p.level} • ${rank.title}`;
+      document.getElementById('hudGold').textContent = p.gold;
+      document.getElementById('hudRep').textContent = `Rep: ${p.rep}`;
+
+      document.getElementById('hpBar').style.width = `${Math.max(0, Math.min(100, (p.hp / p.hpMax) * 100))}%`;
+      document.getElementById('hpText').textContent = `${Math.round(p.hp)}/${p.hpMax}`;
+      document.getElementById('enBar').style.width = `${Math.max(0, Math.min(100, (p.en / p.enMax) * 100))}%`;
+      document.getElementById('enText').textContent = `${Math.round(p.en)}/${p.enMax}`;
+      document.getElementById('xpBar').style.width = `${Math.max(0, Math.min(100, (p.xp / p.xpMax) * 100))}%`;
+      document.getElementById('xpText').textContent = `${p.xp}/${p.xpMax}`;
+
+      const hrs = String(Math.floor(state.timeMinutes / 60)).padStart(2, '0');
+      const mins = String(Math.floor(state.timeMinutes % 60)).padStart(2, '0');
+      const isNight = state.timeMinutes >= 18.5 * 60 || state.timeMinutes < 6 * 60;
+      document.getElementById('hudZone').textContent = ZONES[state.zone].name;
+      document.getElementById('hudDayIcon').textContent = isNight ? '🌙' : '☀️';
+      document.getElementById('hudDay').textContent = `Dia ${state.day}`;
+      document.getElementById('hudTime').textContent = `${hrs}:${mins}`;
+
+      if (state.quest) {
+        const done = state.quest.progress >= state.quest.target;
+        document.getElementById('hudQuestTitle').textContent = state.quest.title;
+        document.getElementById('hudQuestProgress').textContent = done
+          ? '✔ Entregue na Guilda!'
+          : `Progresso: ${state.quest.progress}/${state.quest.target}`;
+      } else {
+        document.getElementById('hudQuestTitle').textContent = 'Fale com a Guilda de Aventureiros';
+        document.getElementById('hudQuestProgress').textContent = 'Praça Central (Norte)';
+      }
+
+      document.getElementById('slotQty0').textContent = state.inv.potionHp;
+      document.getElementById('slotQty1').textContent = state.inv.potionEn;
+      document.getElementById('slotQty2').textContent = state.inv.herb;
+      document.getElementById('slotQty3').textContent = state.inv.wood;
+      document.getElementById('slotQty4').textContent = state.inv.crystal;
+    }
+
+    // ---------------- REAL-TIME MULTIPLAYER (BROADCAST + OPTIONAL CLOUD) ----------------
+    let broadcastCh = null;
+    let cloudWs = null;
+
+    function initMultiplayerSync() {
+      try {
+        if (broadcastCh) broadcastCh.close();
+        broadcastCh = new BroadcastChannel('aetheris_room_' + state.roomCode);
+        broadcastCh.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.peerId === state.peerId) return;
+          if (msg.type === 'state') {
+            state.remotePlayers[msg.peerId] = {
+              ...msg.player,
+              zone: msg.zone,
+              lastSeen: Date.now()
+            };
+          } else if (msg.type === 'chat' && msg.zone === state.zone) {
+            addChat(msg.name, msg.text);
+            if (state.remotePlayers[msg.peerId]) {
+              state.remotePlayers[msg.peerId].chatBubble = msg.text;
+              state.remotePlayers[msg.peerId].chatTimer = 4;
+            }
+          }
+        };
+      } catch (e) {}
+      updateOnlineCount();
+    }
+
+    function connectCloudRelay(url) {
+      try {
+        if (cloudWs) cloudWs.close();
+        if (!url) { cloudWs = null; return; }
+        cloudWs = new WebSocket(url);
+        cloudWs.onopen = () => {
+          toast('Conectado ao servidor de amigos!', 'text-emerald-200');
+          cloudWs.send(JSON.stringify({ type: 'join', room: state.roomCode, peerId: state.peerId }));
+        };
+        cloudWs.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (!msg || msg.peerId === state.peerId || msg.room !== state.roomCode) return;
+            if (msg.type === 'state') {
+              state.remotePlayers[msg.peerId] = { ...msg.player, zone: msg.zone, lastSeen: Date.now() };
+            } else if (msg.type === 'chat' && msg.zone === state.zone) {
+              addChat(msg.name, msg.text);
+            }
+          } catch (err) {}
+        };
+      } catch (e) {
+        toast('Não foi possível conectar ao relay.', 'text-rose-200');
+      }
+    }
+
+    function broadcastPlayerState(forceChat = '') {
+      const payload = {
+        type: forceChat ? 'chat' : 'state',
+        room: state.roomCode,
+        peerId: state.peerId,
+        zone: state.zone,
+        name: state.player.name,
+        text: forceChat,
+        player: {
+          name: state.player.name,
+          cls: state.player.cls,
+          x: state.player.x,
+          y: state.player.y,
+          facing: state.player.facing,
+          walkPhase: state.player.walkPhase,
+          chatBubble: state.player.chatBubble
+        }
+      };
+      try { if (broadcastCh) broadcastCh.postMessage(payload); } catch (e) {}
+      try { if (cloudWs && cloudWs.readyState === WebSocket.OPEN) cloudWs.send(JSON.stringify(payload)); } catch (e) {}
+    }
+
+    function updateOnlineCount() {
+      const now = Date.now();
+      let live = 0;
+      for (const id of Object.keys(state.remotePlayers)) {
+        if (now - state.remotePlayers[id].lastSeen > 7000) delete state.remotePlayers[id];
+        else live++;
+      }
+      const el = document.getElementById('onlineCount');
+      if (el) el.textContent = (state.zone === 'town' ? state.peers.length : 0) + live + 1;
+    }
+
+    function openMultiplayerModal() {
+      const savedUrl = localStorage.getItem('aetheris_ws_url') || '';
+      openModal(`
+        <h2 class="font-rpg text-xl font-bold text-sky-200 mb-1">🌐 Jogar com Amigos</h2>
+        <p class="text-xs text-slate-300 mb-4">Compartilhe o mesmo <b>Código da Sala</b> para ver outros jogadores em tempo real. Outras abas no mesmo navegador conectam automaticamente; para jogar entre celulares/PCs diferentes, informe um servidor WebSocket.</p>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-amber-200 font-semibold mb-1">Código da Sala</label>
+            <input id="roomCodeInput" type="text" maxlength="18" value="${state.roomCode}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900/70 border border-amber-300/40 text-white" />
+          </div>
+          <div>
+            <label class="block text-sky-200 font-semibold mb-1">Servidor WebSocket (opcional — entre dispositivos)</label>
+            <input id="wsUrlInput" type="text" placeholder="wss://seu-servidor.exemplo" value="${savedUrl}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-600 text-white" />
+          </div>
+          <button onclick="applyMultiplayerRoom()" class="btn-rpg w-full py-2.5 rounded-xl">Entrar na Sala</button>
+        </div>
+      `);
+    }
+
+    window.applyMultiplayerRoom = function() {
+      const code = (document.getElementById('roomCodeInput').value || 'AETHERIS-1').trim().toUpperCase();
+      const url = (document.getElementById('wsUrlInput').value || '').trim();
+      state.roomCode = code;
+      localStorage.setItem('aetheris_ws_url', url);
+      initMultiplayerSync();
+      connectCloudRelay(url);
+      broadcastPlayerState();
+      toast(`Conectado à sala ${code}!`, 'text-emerald-200');
+      closeModal();
+    };
+
+    function openNPC(npc) {
+      const p = state.player;
+      if (npc.id === 'blacksmith') {
+        openModal(`
+          <h2 class="font-rpg text-xl font-bold text-rose-200 mb-1">⚒️ Ferreiro Wagner</h2>
+          <p class="text-xs text-slate-300 mb-4">"O aço bem temperado brilha sob qualquer constelação."</p>
+          <div class="space-y-2.5">
+            <button onclick="openCraftingModal()" class="btn-rpg w-full py-2.5 rounded-xl text-xs">Abrir Bancada de Síntese</button>
+            <button onclick="buyUpgrade()" class="btn-rpg w-full py-2.5 rounded-xl text-xs" ${p.gold >= 80 && p.weaponTier < 3 ? '' : 'disabled'}>
+              ${p.weaponTier >= 3 ? 'Arma no Nível Máximo' : 'Ascender Arma (80 Ouro) — +8 Dano'}
+            </button>
+          </div>
+        `);
+      } else if (npc.id === 'alchemist') {
+        openModal(`
+          <h2 class="font-rpg text-xl font-bold text-emerald-200 mb-1">🧪 Alquimista Sucrose</h2>
+          <p class="text-xs text-slate-300 mb-4">"Fascinante! Essas flores do Bosque possuem pura essência Anemo."</p>
+          <div class="space-y-2 text-xs">
+            <button onclick="sellItem('herb', 12)" class="btn-rpg w-full py-2 rounded-xl flex justify-between px-4" ${state.inv.herb > 0 ? '' : 'disabled'}>
+              <span>Trocar Flor de Cecília (${state.inv.herb})</span><span>+12 🪙</span>
+            </button>
+            <button onclick="sellItem('crystal', 22)" class="btn-rpg w-full py-2 rounded-xl flex justify-between px-4" ${state.inv.crystal > 0 ? '' : 'disabled'}>
+              <span>Trocar Cristal Elemental (${state.inv.crystal})</span><span>+22 🪙</span>
+            </button>
+            <button onclick="buyItem('potionHp', 25)" class="btn-rpg w-full py-2 rounded-xl flex justify-between px-4" ${p.gold >= 25 ? '' : 'disabled'}>
+              <span>Adquirir Poção de Cura</span><span>-25 🪙</span>
+            </button>
+          </div>
+        `);
+      } else if (npc.id === 'board') {
+        let html = `<h2 class="font-rpg text-xl font-bold text-amber-200 mb-1">✦ Guilda de Aventureiros</h2>`;
+        if (state.quest && state.quest.progress >= state.quest.target) {
+          html += `
+            <p class="text-xs text-emerald-200 mb-3">"Ad astra abyssosque! Aqui está a recompensa pela sua comissão:"</p>
+            <div class="p-3.5 rounded-2xl bg-emerald-400/15 border border-emerald-300/40 mb-3">
+              <div class="font-bold text-sm text-white">${state.quest.title}</div>
+              <div class="text-xs text-amber-200 mt-1">🪙 +${state.quest.rewardGold} • ⭐ +${state.quest.rewardXp} EXP • 🛡️ +${state.quest.rewardRep} Rep</div>
+            </div>
+            <button onclick="claimQuest()" class="btn-rpg w-full py-2.5 rounded-xl text-xs">Resgatar Recompensa</button>
+          `;
+        } else {
+          html += `<p class="text-xs text-slate-300 mb-3">Escolha uma comissão diária da Guilda:</p><div class="space-y-2">`;
+          QUEST_POOL.forEach(q => {
+            html += `
+              <div class="p-3 rounded-2xl bg-slate-900/60 border border-slate-600/50 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-amber-100">${q.title}</div>
+                  <div class="text-[10px] text-slate-300">🪙 ${q.rewardGold} • EXP ${q.rewardXp} • Rep +${q.rewardRep}</div>
+                </div>
+                <button onclick="acceptQuest('${q.id}')" class="btn-rpg px-3 py-1.5 rounded-xl text-[11px]">Aceitar</button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+        openModal(html);
+      } else if (npc.id === 'inn') {
+        openModal(`
+          <h2 class="font-rpg text-xl font-bold text-sky-200 mb-1">🗽 Estátua dos Sete</h2>
+          <p class="text-xs text-slate-300 mb-4">Receba a bênção celestial para restaurar todo o seu HP e Vigor, salvar sua jornada e renovar o mundo.</p>
+          <button onclick="restEndDay()" class="btn-rpg w-full py-3 rounded-2xl font-rpg text-sm">Receber Bênção (Iniciar Dia ${state.day + 1})</button>
+        `);
+      }
+    }
+
+    window.buyUpgrade = function() {
+      const p = state.player;
+      if (p.gold >= 80 && p.weaponTier < 3) {
+        p.gold -= 80; p.weaponTier += 1;
+        AudioSys.play('levelup');
+        toast('Arma ascendida! Poder elemental aumentado.', 'text-amber-200');
+        updateHUD(); closeModal();
+      }
+    };
+    window.sellItem = function(key, val) {
+      if (state.inv[key] > 0) {
+        state.inv[key]--; state.player.gold += val;
+        AudioSys.play('gather'); updateHUD();
+        openNPC(TOWN_NPCS.find(n => n.id === 'alchemist'));
+      }
+    };
+    window.buyItem = function(key, cost) {
+      if (state.player.gold >= cost) {
+        state.player.gold -= cost; state.inv[key]++;
+        AudioSys.play('gather'); updateHUD();
+        openNPC(TOWN_NPCS.find(n => n.id === 'alchemist'));
+      }
+    };
+    window.acceptQuest = function(id) {
+      const def = QUEST_POOL.find(q => q.id === id);
+      if (!def) return;
+      state.quest = { ...def, progress: 0 };
+      toast(`Comissão aceita: ${def.title}`, 'text-amber-200');
+      updateHUD(); closeModal();
+    };
+    window.claimQuest = function() {
+      if (!state.quest) return;
+      state.player.gold += state.quest.rewardGold;
+      state.player.rep += state.quest.rewardRep;
+      gainXp(state.quest.rewardXp);
+      toast(`Recompensa recebida! +${state.quest.rewardGold} Ouro`, 'text-emerald-200');
+      AudioSys.play('levelup');
+      state.quest = null; saveGame(); updateHUD(); closeModal();
+    };
+    window.restEndDay = function() {
+      state.day += 1;
+      state.timeMinutes = 8 * 60;
+      state.player.hp = state.player.hpMax;
+      state.player.en = state.player.enMax;
+      spawnForestResources();
+      spawnDungeonEnemies();
+      saveGame();
+      AudioSys.play('heal');
+      toast(`☀️ Dia ${state.day} começou! Mundo restaurado pela Estátua.`, 'text-sky-200');
+      addChat('Guilda', `Amanheceu o Dia ${state.day}. Novos recursos surgiram no Bosque do Vento.`, true);
+      updateHUD(); closeModal();
+    };
+
+    function openZoneTravel() {
+      openModal(`
+        <h2 class="font-rpg text-xl font-bold text-sky-200 mb-1">🧭 Pontos de Teleporte</h2>
+        <p class="text-xs text-slate-300 mb-4">Selecione um Ponto de Teleporte desbloqueado:</p>
+        <div class="space-y-2.5">
+          <button onclick="changeZone('town')" class="btn-rpg w-full py-3 px-4 rounded-2xl text-left flex items-center justify-between">
+            <span><b>🏰 Cidade de Mond-Aether</b><br><span class="text-[10px] opacity-80">Guilda, Ferreiro, Alquimista e Estátua</span></span>
+            <span class="text-xs">Teleportar →</span>
+          </button>
+          <button onclick="changeZone('forest')" class="btn-rpg w-full py-3 px-4 rounded-2xl text-left flex items-center justify-between">
+            <span><b>🍃 Bosque do Vento</b><br><span class="text-[10px] opacity-80">Flores de Cecília, Madeira e Cristais</span></span>
+            <span class="text-xs">Teleportar →</span>
+          </button>
+          <button onclick="changeZone('dungeon')" class="btn-rpg w-full py-3 px-4 rounded-2xl text-left flex items-center justify-between">
+            <span><b>💠 Domínio das Runas</b><br><span class="text-[10px] opacity-80">Desafio Elemental & Essências</span></span>
+            <span class="text-xs">Teleportar →</span>
+          </button>
+        </div>
+      `);
+    }
+
+    window.changeZone = function(zoneKey, spawnPos) {
+      state.zone = zoneKey;
+      const sp = spawnPos || ZONES[zoneKey].spawn;
+      state.player.x = sp.x;
+      state.player.y = sp.y;
+      if (zoneKey === 'forest' && state.resources.length === 0) spawnForestResources();
+      if (zoneKey === 'dungeon' && state.enemies.length === 0) spawnDungeonEnemies();
+      toast(`Teleportado para: ${ZONES[zoneKey].name}`, 'text-sky-200');
+      updateHUD(); closeModal();
+    };
+
+    // ---------------- HOTBAR ACTIONS ----------------
+    function useSlot(idx) {
+      const p = state.player;
+      if (idx === 0 && state.inv.potionHp > 0 && p.hp < p.hpMax) {
+        state.inv.potionHp--;
+        p.hp = Math.min(p.hpMax, p.hp + 55);
+        AudioSys.play('heal');
+        addFloatingText(p.x, p.y - 22, '+55 HP', '#6ee7b7');
+        spawnParticles(p.x, p.y, '#6ee7b7', 12);
+        updateHUD();
+      } else if (idx === 1 && state.inv.potionEn > 0 && p.en < p.enMax) {
+        state.inv.potionEn--;
+        p.en = Math.min(p.enMax, p.en + 60);
+        AudioSys.play('heal');
+        addFloatingText(p.x, p.y - 22, '+60 VIG', '#fde047');
+        spawnParticles(p.x, p.y, '#fde047', 12);
+        updateHUD();
+      }
+    }
+
+    // ---------------- COMBAT & INTERACTION ----------------
+    function performAttack() {
+      if (!state.started || state.paused) return;
+      const p = state.player;
+      if (p.attackCooldown > 0) return;
+
+      p.attackCooldown = 0.32;
+      p.attackAnim = 0.2;
+      AudioSys.play('slash');
+
+      const cls = CLASSES[p.cls];
+      const range = 62 + cls.rangeBonus;
+      const dmg = 14 + cls.dmgBonus + (p.weaponTier - 1) * 9 + (p.level - 1) * 2;
+      const hitX = p.x + p.facing.x * 28;
+      const hitY = p.y + p.facing.y * 28;
+
+      // Elemental slash particles
+      spawnParticles(hitX, hitY, cls.slashColor, 6);
+
+      if (state.zone === 'dungeon') {
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          const dist = Math.hypot(e.x - hitX, e.y - hitY);
+          if (dist < range) {
+            e.hp -= dmg;
+            e.hitFlash = 0.15;
+            const kx = (e.x - p.x) / (Math.hypot(e.x - p.x, e.y - p.y) || 1);
+            const ky = (e.y - p.y) / (Math.hypot(e.x - p.x, e.y - p.y) || 1);
+            e.vx = kx * 185;
+            e.vy = ky * 185;
+            state.hitstop = 0.04;
+            state.screenShake = 4.5;
+            AudioSys.play('hit');
+            addFloatingText(e.x, e.y - 18, `${dmg}`, cls.slashColor);
+            spawnParticles(e.x, e.y, e.color, 10);
+
+            if (e.hp <= 0) {
+              state.enemies.splice(i, 1);
+              p.gold += e.gold;
+              gainXp(e.xp);
+              if (Math.random() < 0.6) {
+                state.inv.essence += 1;
+                addFloatingText(e.x, e.y - 32, '+1 ✨', '#c4b5fd');
+              }
+              addFloatingText(e.x, e.y - 4, `+${e.gold} 🪙`, '#fde047');
+              advanceQuest('kill', 1);
+              updateHUD();
+            }
+          }
+        }
+      }
+    }
+
+    function tryInteract() {
+      if (!state.started || state.paused) return;
+      const p = state.player;
+
+      if (state.zone === 'town') {
+        for (const npc of TOWN_NPCS) {
+          if (Math.hypot(p.x - npc.x, p.y - npc.y) < 64) {
+            openNPC(npc);
+            return;
+          }
+        }
+      }
+
+      if (state.zone === 'forest') {
+        for (const r of state.resources) {
+          if (!r.alive) continue;
+          if (Math.hypot(p.x - r.x, p.y - r.y) < 54) {
+            if (p.en < r.cost) {
+              toast('Vigor insuficiente! Use Elixir ou visite a Estátua dos Sete.', 'text-amber-200');
+              return;
+            }
+            p.en -= r.cost;
+            r.alive = false;
+            state.inv[r.type] += 1;
+            gainXp(8);
+            AudioSys.play('gather');
+            spawnParticles(r.x, r.y, r.color, 12);
+            addFloatingText(r.x, r.y - 14, `+1 ${r.icon}`, r.color);
+            advanceQuest(r.type, 1);
+            updateHUD();
+            return;
+          }
+        }
+      }
+
+      for (const pt of PORTALS[state.zone] || []) {
+        if (p.x >= pt.x - 18 && p.x <= pt.x + pt.w + 18 && p.y >= pt.y - 18 && p.y <= pt.y + pt.h + 18) {
+          changeZone(pt.to, pt.spawn);
+          return;
+        }
+      }
+    }
+
+    // ---------------- UPDATE LOOP ----------------
+    let lastTime = 0;
+    function update(dt) {
+      if (!state.started || state.paused) return;
+
+      if (state.hitstop > 0) { state.hitstop -= dt; return; }
+
+      state.timeMinutes += dt * 4.2;
+      if (state.timeMinutes >= 24 * 60) state.timeMinutes = 0;
+
+      for (const ap of ambientParticles) {
+        ap.phase += dt * 2.0;
+        ap.x += Math.sin(ap.phase) * 16 * dt + 14 * dt;
+        ap.y += Math.cos(ap.phase * 0.8) * 10 * dt + (state.zone === 'dungeon' ? -18 * dt : 8 * dt);
+        if (ap.x > WORLD_W) ap.x = 0;
+        if (ap.y > WORLD_H) ap.y = 0;
+        if (ap.y < 0) ap.y = WORLD_H;
+      }
+
+      const p = state.player;
+      let mx = 0, my = 0;
+      if (state.keys['w'] || state.keys['arrowup']) my -= 1;
+      if (state.keys['s'] || state.keys['arrowdown']) my += 1;
+      if (state.keys['a'] || state.keys['arrowleft']) mx -= 1;
+      if (state.keys['d'] || state.keys['arrowright']) mx += 1;
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+        p.facing = { x: mx, y: my };
+        const spd = 225;
+        p.x = Math.max(40, Math.min(WORLD_W - 40, p.x + mx * spd * dt));
+        p.y = Math.max(60, Math.min(WORLD_H - 40, p.y + my * spd * dt));
+        p.walkPhase += dt * 11.5;
+        p.stepTimer -= dt;
+        if (p.stepTimer <= 0) {
+          AudioSys.play('step');
+          p.stepTimer = 0.27;
+          state.particles.push({
+            x: p.x + (Math.random() - 0.5) * 8,
+            y: p.y + 15,
+            vx: -mx * 16, vy: -my * 10,
+            color: CLASSES[p.cls].color,
+            size: 2.5, life: 0.25
+          });
+        }
+      } else {
+        p.walkPhase = 0;
+      }
+
+      if (p.attackCooldown > 0) p.attackCooldown -= dt;
+      if (p.attackAnim > 0) p.attackAnim -= dt;
+      if (p.invuln > 0) p.invuln -= dt;
+      if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 18);
+      if (p.chatTimer > 0) {
+        p.chatTimer -= dt;
+        if (p.chatTimer <= 0) p.chatBubble = '';
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y += ft.vy * dt; ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      if (state.zone === 'town') {
+        for (const peer of state.peers) {
+          if (peer.bt > 0) { peer.bt -= dt; if (peer.bt <= 0) peer.bubble = ''; }
+          const dx = peer.tx - peer.x, dy = peer.ty - peer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 6) {
+            peer.wait -= dt;
+            if (peer.wait <= 0) {
+              peer.tx = 280 + Math.random() * 720;
+              peer.ty = 260 + Math.random() * 320;
+              peer.wait = 2 + Math.random() * 4;
+            }
+          } else {
+            peer.x += (dx / dist) * 70 * dt;
+            peer.y += (dy / dist) * 70 * dt;
+          }
+        }
+      }
+
+      // Sincroniza posição com amigos conectados em qualquer zona
+      state.multiSyncTimer -= dt;
+      if (state.multiSyncTimer <= 0) {
+        state.multiSyncTimer = 0.2;
+        broadcastPlayerState();
+        updateOnlineCount();
+      }
+
+      const promptEl = document.getElementById('interactPrompt');
+      const promptTxt = document.getElementById('interactText');
+      let promptMsg = '';
+
+      if (state.zone === 'town') {
+        for (const npc of TOWN_NPCS) {
+          if (Math.hypot(p.x - npc.x, p.y - npc.y) < 64) { promptMsg = npc.name; break; }
+        }
+      } else if (state.zone === 'forest') {
+        for (const r of state.resources) {
+          if (r.alive && Math.hypot(p.x - r.x, p.y - r.y) < 54) {
+            promptMsg = `Coletar ${r.name} (-${r.cost} VIG)`; break;
+          }
+        }
+      }
+      if (!promptMsg) {
+        for (const pt of PORTALS[state.zone] || []) {
+          if (p.x >= pt.x - 18 && p.x <= pt.x + pt.w + 18 && p.y >= pt.y - 18 && p.y <= pt.y + pt.h + 18) {
+            promptMsg = `Teleportar: ${pt.label}`; break;
+          }
+        }
+      }
+      if (promptMsg) {
+        promptTxt.textContent = promptMsg;
+        promptEl.classList.remove('hidden');
+      } else {
+        promptEl.classList.add('hidden');
+      }
+
+      if (Math.floor(state.timeMinutes) !== Math.floor(state.timeMinutes - dt * 4.2)) updateHUD();
+    }
+
+    // ---------------- GENSHIN / ANIME CEL-SHADED RENDERING ----------------
+    function drawGlow(x, y, r, color) {
+      const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawCelTree(x, y, scale = 1, sakura = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath(); ctx.ellipse(0, 22, 36, 13, 0, 0, Math.PI * 2); ctx.fill();
+      // Stylized curved trunk
+      ctx.fillStyle = '#5c4033';
+      ctx.strokeStyle = '#2d1e17';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, 20); ctx.quadraticCurveTo(-6, 0, -9, -14);
+      ctx.lineTo(9, -14); ctx.quadraticCurveTo(6, 0, 10, 20);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Cel-shaded fluffy canopy
+      const cShadow = sakura ? '#be185d' : '#15803d';
+      const cBase = sakura ? '#f472b6' : '#22c55e';
+      const cSun = sakura ? '#fbcfe8' : '#86efac';
+
+      ctx.fillStyle = cShadow;
+      ctx.beginPath(); ctx.arc(-20, -14, 24, 0, Math.PI * 2); ctx.arc(20, -14, 24, 0, Math.PI * 2); ctx.arc(0, -32, 28, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = cBase;
+      ctx.beginPath(); ctx.arc(-15, -21, 21, 0, Math.PI * 2); ctx.arc(15, -20, 21, 0, Math.PI * 2); ctx.arc(0, -36, 25, 0, Math.PI * 2); ctx.fill();
+
+      // Sunlit rim highlight (Genshin anime foliage look)
+      ctx.fillStyle = cSun;
+      ctx.beginPath(); ctx.arc(-7, -43, 14, 0, Math.PI * 2); ctx.arc(11, -31, 10, 0, Math.PI * 2); ctx.fill();
+
+      // Crisp anime outline
+      ctx.strokeStyle = 'rgba(20, 40, 28, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -34, 26, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMondstadtBuilding(x, y, w, h, roofColor, roofLight, signIcon, label, isNight) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Drop shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath(); ctx.roundRect(-w / 2 + 8, -h / 2 + 12, w, h + 16, 12); ctx.fill();
+
+      // White plaster & dark timber walls
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-w / 2, -h / 2 + 18, w, h - 18);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-w / 2, -h / 2 + 18, w, h - 18);
+
+      // Decorative timber beams
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-w / 2, -h / 2 + 18, 7, h - 18);
+      ctx.fillRect(w / 2 - 7, -h / 2 + 18, 7, h - 18);
+      ctx.fillRect(-w / 2, 2, w, 6);
+
+      // Arched wooden door with gold trim
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.roundRect(-16, h / 2 - 36, 32, 36, [14, 14, 0, 0]); ctx.fill();
+      ctx.strokeStyle = '#f5d076'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Windows
+      const winColor = isNight ? '#fef08a' : '#7dd3fc';
+      [[-w / 2 + 22, -h / 2 + 34], [w / 2 - 42, -h / 2 + 34]].forEach(([wx, wy]) => {
+        ctx.fillStyle = winColor;
+        ctx.fillRect(wx, wy, 20, 18);
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.strokeRect(wx, wy, 20, 18);
+        if (isNight) drawGlow(wx + 10, wy + 9, 44, 'rgba(254, 240, 138, 0.32)');
+      });
+
+      // Steep European/Mondstadt pitched roof
+      ctx.fillStyle = roofColor;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 - 14, -h / 2 + 24);
+      ctx.lineTo(0, -h / 2 - 32);
+      ctx.lineTo(w / 2 + 14, -h / 2 + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Sunlit roof slope
+      ctx.fillStyle = roofLight;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 - 8, -h / 2 + 21);
+      ctx.lineTo(0, -h / 2 - 28);
+      ctx.lineTo(0, -h / 2 + 21);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gold Emblem Sign
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(-18, -h / 2 + 26, 36, 22, 8); ctx.fill();
+      ctx.strokeStyle = '#f5d076'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(signIcon, 0, -h / 2 + 42);
+
+      if (label) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+        ctx.lineWidth = 3;
+        ctx.font = 'bold 11px Cinzel, serif';
+        ctx.strokeText(label, 0, -h / 2 - 38);
+        ctx.fillText(label, 0, -h / 2 - 38);
+      }
+      ctx.restore();
+    }
+
+    function drawStatueOfSeven(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Glowing Anemo/Celestial ring on ground
+      drawGlow(0, 10, 75, 'rgba(56, 189, 248, 0.35)');
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 14, 42, 18, 0, 0, Math.PI * 2); ctx.stroke();
+
+      // White marble pedestal
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.roundRect(-22, -4, 44, 22, 6); ctx.fill();
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // Sculpted hooded figure
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(-14, -4); ctx.lineTo(-8, -42); ctx.lineTo(8, -42); ctx.lineTo(14, -4);
+      ctx.closePath(); ctx.fill();
+
+      // Floating glowing Vision Orb held in hands
+      const hover = Math.sin(Date.now() * 0.005) * 4;
+      drawGlow(0, -34 + hover, 34, 'rgba(56, 189, 248, 0.75)');
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath(); ctx.arc(0, -34 + hover, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawAnimeCharacter(x, y, cls, walkPhase, facing, invuln = false, custom = null) {
+      const t = Date.now() * 0.006;
+      const bob = Math.sin(walkPhase) * 2.8;
+      const stride = Math.sin(walkPhase) * 5.5;
+      const dir = facing.x < -0.1 ? -1 : 1;
+      const moving = walkPhase > 0.05;
+
+      const palette = custom || (
+        cls === 'Guerreiro'
+          ? { hair: '#ef4444', hairShade: '#991b1b', hairLight: '#fca5a5', outfit: '#1e293b', trim: '#f59e0b', cape: '#e11d48', gem: '#fb7185', element: 'Pyro' }
+          : cls === 'Alquimista'
+          ? { hair: '#10b981', hairShade: '#065f46', hairLight: '#a7f3d0', outfit: '#f8fafc', trim: '#34d399', cape: '#0d9488', gem: '#34d399', element: 'Anemo' }
+          : { hair: '#facc15', hairShade: '#a16207', hairLight: '#fef9c3', outfit: '#312e81', trim: '#c4b5fd', cape: '#7c3aed', gem: '#c084fc', element: 'Electro' }
+      );
+
+      const hairShade = palette.hairShade || '#334155';
+      const hairLight = palette.hairLight || '#e2e8f0';
+      const trim = palette.trim || '#f5d076';
+
+      ctx.save();
+      ctx.translate(x, y);
+      if (invuln && Math.floor(Date.now() / 60) % 2 === 0) ctx.globalAlpha = 0.55;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+      ctx.beginPath(); ctx.ellipse(0, 17, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Back hair / long anime strands behind torso
+      ctx.fillStyle = hairShade;
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -18 + bob);
+      ctx.quadraticCurveTo(-15 - dir * 3, -2 + bob, -11 - dir * 4, 12 + bob);
+      ctx.lineTo(-4, 7 + bob);
+      ctx.lineTo(4, 7 + bob);
+      ctx.lineTo(11 - dir * 4, 12 + bob);
+      ctx.quadraticCurveTo(15 - dir * 3, -2 + bob, 10, -18 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Flowing multi-segment anime scarf (cachecol esvoaçante)
+      const windWave = Math.sin(t * 1.4 + x * 0.02) * (moving ? 7 : 3.5);
+      const tailX = -dir * 18 + windWave * 0.6;
+      const tailY = 4 + Math.cos(t * 1.2) * 3 + bob;
+      ctx.fillStyle = palette.cape;
+      ctx.beginPath();
+      ctx.moveTo(-10, -6 + bob);
+      ctx.quadraticCurveTo(0, -2 + bob, 10, -6 + bob);
+      ctx.lineTo(10, 0 + bob);
+      ctx.quadraticCurveTo(tailX * 0.5, tailY + 4, tailX, tailY + 9);
+      ctx.lineTo(tailX - 4, tailY + 14);
+      ctx.quadraticCurveTo(tailX * 0.4, tailY + 8, -10, 0 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Scarf gold trim stripe
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(tailX - 2, tailY + 8);
+      ctx.lineTo(tailX - 5, tailY + 13);
+      ctx.stroke();
+
+      // Articulated Legs & Boots
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-8, 6 + stride * 0.45, 6, 11, 2.5);
+      ctx.roundRect(2, 6 - stride * 0.45, 6, 11, 2.5);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = trim;
+      ctx.fillRect(-8, 13 + stride * 0.45, 6, 2.5);
+      ctx.fillRect(2, 13 - stride * 0.45, 6, 2.5);
+
+      // Stylized Outfit / Torso with gold lapels
+      ctx.fillStyle = palette.outfit;
+      ctx.beginPath();
+      ctx.roundRect(-10, -8 + bob, 20, 17, 6);
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -7 + bob); ctx.lineTo(-5, 3 + bob);
+      ctx.moveTo(0, -7 + bob); ctx.lineTo(5, 3 + bob);
+      ctx.stroke();
+
+      // Glowing Vision Frame on Waist (Visão Elemental brilhando na cintura)
+      const vx = dir * 8.5;
+      const vy = 4.5 + bob;
+      const pulse = 1 + Math.sin(t * 1.5) * 0.14;
+      drawGlow(vx, vy, 18 * pulse, palette.gem);
+
+      ctx.save();
+      ctx.translate(vx, vy);
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5);
+      ctx.lineTo(5.5, -1.5);
+      ctx.lineTo(3.5, 5.5);
+      ctx.lineTo(-3.5, 5.5);
+      ctx.lineTo(-5.5, -1.5);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = palette.gem;
+      ctx.beginPath(); ctx.arc(0, 0.5, 3.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-1, -0.8, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Floating Weapon / Catalyst
+      if (!custom) {
+        if (cls === 'Guerreiro') {
+          ctx.save();
+          ctx.translate(-dir * 13, -4 + bob);
+          ctx.rotate(dir * -0.55);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(4, 5); ctx.lineTo(-4, 5); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, 3); ctx.stroke();
+          ctx.fillStyle = '#f5d076'; ctx.fillRect(-7, 4, 14, 3);
+          ctx.restore();
+        } else if (cls === 'Arcanista') {
+          const orbY = -12 + Math.sin(t) * 3.5;
+          drawGlow(dir * 16, orbY, 22, 'rgba(192, 132, 252, 0.8)');
+          ctx.fillStyle = '#f3e8ff';
+          ctx.beginPath(); ctx.arc(dir * 16, orbY, 4.8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.ellipse(dir * 16, orbY, 8.5, 3.2, t * 0.4, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // Anime Head
+      ctx.fillStyle = '#fff1e6';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, -16 + bob, 11.2, 10.6, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Subtle blush
+      const eyeShift = dir * 2.2;
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-6 + eyeShift, -12.5 + bob, 2.4, 1.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(5.5 + eyeShift, -12.5 + bob, 2.4, 1.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive Anime Eyes (iris gradient, lash, dual catchlights)
+      const drawEye = (ex) => {
+        const grad = ctx.createLinearGradient(ex, -18.5 + bob, ex, -12.5 + bob);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.35, palette.gem);
+        grad.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(ex, -15.2 + bob, 3.1, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Upper eyelash
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ex, -15.2 + bob, 3.3, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+
+        // Primary & secondary catchlights (brilho nos olhos)
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - 1.1, -16.8 + bob, 1.55, 0, Math.PI * 2);
+        ctx.arc(ex + 1.2, -13.7 + bob, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawEye(-3.6 + eyeShift);
+      drawEye(3.6 + eyeShift);
+
+      // Layered Anime Hair & Bangs (franja e mechas com reflexo)
+      ctx.fillStyle = palette.hair;
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12.2, -15 + bob);
+      ctx.quadraticCurveTo(-11, -30 + bob, 0, -30 + bob);
+      ctx.quadraticCurveTo(11, -30 + bob, 12.2, -15 + bob);
+      // Bangs / Franja jagged anime silhouette
+      ctx.lineTo(10.5, -18 + bob);
+      ctx.lineTo(7.5, -14.5 + bob);
+      ctx.lineTo(5.2, -19.5 + bob);
+      ctx.lineTo(2.4, -15.2 + bob);
+      ctx.lineTo(0, -20.5 + bob);
+      ctx.lineTo(-2.8, -15.2 + bob);
+      ctx.lineTo(-5.8, -19.8 + bob);
+      ctx.lineTo(-8.5, -14.8 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Side-framing hair locks (mechas laterais)
+      ctx.fillStyle = hairShade;
+      ctx.beginPath();
+      ctx.moveTo(-11.5, -17 + bob); ctx.quadraticCurveTo(-14, -9 + bob, -10.5, -4 + bob); ctx.lineTo(-8.5, -15 + bob);
+      ctx.moveTo(11.5, -17 + bob); ctx.quadraticCurveTo(14, -9 + bob, 10.5, -4 + bob); ctx.lineTo(8.5, -15 + bob);
+      ctx.fill();
+
+      // Anime halo hair highlight (reflexo horizontal no cabelo)
+      ctx.strokeStyle = hairLight;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -21.5 + bob);
+      ctx.quadraticCurveTo(0, -24.5 + bob, 7.5, -21.5 + bob);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ---------------- RENDER LOOP ----------------
+    function draw() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const scale = Math.max(0.7, Math.min(1.25, Math.min(w / WORLD_W, h / WORLD_H) * 1.15));
+      const isNight = state.timeMinutes >= 18.5 * 60 || state.timeMinutes < 6 * 60;
+      const isSunset = state.timeMinutes >= 16.5 * 60 && state.timeMinutes < 18.5 * 60;
+
+      ctx.save();
+      ctx.fillStyle = '#151b2b';
+      ctx.fillRect(0, 0, w, h);
+
+      const shakeX = (Math.random() - 0.5) * state.screenShake;
+      const shakeY = (Math.random() - 0.5) * state.screenShake;
+      const camX = w / 2 - state.player.x * scale + shakeX;
+      const camY = h / 2 - state.player.y * scale + shakeY;
+
+      ctx.translate(camX, camY);
+      ctx.scale(scale, scale);
+
+      // Textured ground
+      const groundTex = state.zone === 'town' ? Textures.grassTown : state.zone === 'forest' ? Textures.grassForest : Textures.dungeonTile;
+      for (let gx = 0; gx < WORLD_W; gx += 64) {
+        for (let gy = 0; gy < WORLD_H; gy += 64) {
+          ctx.drawImage(groundTex, gx, gy);
+        }
+      }
+
+      if (state.zone === 'town') {
+        // White-gold stone avenues & grand circular plaza
+        for (let px = 220; px < 1060; px += 64) ctx.drawImage(Textures.cobble, px, 380);
+        for (let py = 240; py < 610; py += 64) ctx.drawImage(Textures.cobble, 608, py);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(640, 410, 150, 0, Math.PI * 2); ctx.clip();
+        for (let px = 480; px < 800; px += 64) {
+          for (let py = 260; py < 560; py += 64) ctx.drawImage(Textures.cobble, px, py);
+        }
+        ctx.restore();
+
+        // Ornamental Windwheel Fountain in Center
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.ellipse(640, 410, 50, 31, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d4af5a'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.ellipse(640, 408, 42, 24, 0, 0, Math.PI * 2); ctx.fill();
+        const ripple = (Date.now() * 0.03) % 34;
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(640, 408, 8 + ripple, 4 + ripple * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(634, 382, 12, 26);
+
+        // Mondstadt-style Buildings (Terracotta & Azure roofs)
+        drawMondstadtBuilding(320, 230, 175, 120, '#b91c1c', '#ef4444', '⚒️', 'Forja de Wagner', isNight);
+        drawMondstadtBuilding(960, 230, 175, 120, '#0369a1', '#0ea5e9', '🧪', 'Alquimia', isNight);
+
+        // Adventurers' Guild Booth
+        drawMondstadtBuilding(640, 185, 190, 95, '#047857', '#10b981', '✦', 'Guilda de Aventureiros', isNight);
+
+        // Statue of the Seven (South Plaza)
+        drawStatueOfSeven(640, 620);
+
+        // Lush Cel-shaded Trees
+        [[110, 130], [170, 250], [1160, 140], [1140, 280], [120, 700], [1150, 690]].forEach(([tx, ty], idx) => drawCelTree(tx, ty, 1.05, idx % 3 === 0));
+      } else if (state.zone === 'forest') {
+        [[140, 160], [1080, 140], [180, 660], [920, 690], [600, 120]].forEach(([tx, ty], idx) => drawCelTree(tx, ty, 1.35, idx % 2 === 0));
+        // Golden sunbeams filtering through Windrise canopy
+        if (!isNight) {
+          ctx.fillStyle = 'rgba(254, 249, 195, 0.14)';
+          ctx.beginPath(); ctx.moveTo(220, 0); ctx.lineTo(410, 0); ctx.lineTo(640, WORLD_H); ctx.lineTo(420, WORLD_H); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(740, 0); ctx.lineTo(900, 0); ctx.lineTo(1100, WORLD_H); ctx.lineTo(910, WORLD_H); ctx.closePath(); ctx.fill();
+        }
+      } else if (state.zone === 'dungeon') {
+        // Celestia / Domain Ley Line Tree & Glowing Runes
+        drawGlow(640, 380, 160, 'rgba(56, 189, 248, 0.25)');
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(640, 380, 92, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(640, 380, 64, 0, Math.PI * 2); ctx.stroke();
+
+        // Floating Domain Pillars
+        [[310, 220], [970, 220], [310, 520], [970, 520]].forEach(([bx, by]) => {
+          ctx.fillStyle = '#334155'; ctx.fillRect(bx - 16, by - 38, 32, 52);
+          drawGlow(bx, by - 48, 70, 'rgba(56, 189, 248, 0.35)');
+          ctx.fillStyle = '#7dd3fc';
+          ctx.beginPath(); ctx.arc(bx, by - 48 + Math.sin(Date.now() * 0.006 + bx) * 3, 7, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Teleport Waypoints
+      for (const pt of PORTALS[state.zone] || []) {
+        drawGlow(pt.x + pt.w / 2, pt.y + pt.h / 2, 70, 'rgba(56, 189, 248, 0.38)');
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(pt.x, pt.y, pt.w, pt.h, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 11px Plus Jakarta Sans, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${pt.icon} ${pt.label}`, pt.x + pt.w / 2, pt.y + pt.h / 2 + 4);
+      }
+
+      // Forest Collectibles (itens no chão do Bosque do Vento)
+      if (state.zone === 'forest') {
+        const now = Date.now() * 0.004;
+        for (const r of state.resources) {
+          if (!r.alive) continue;
+          const bob = Math.sin(now + r.x * 0.05) * 4;
+          const near = Math.hypot(state.player.x - r.x, state.player.y - r.y) < 58;
+
+          // Sombra no chão e halo brilhante para destacar no gramado
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+          ctx.beginPath(); ctx.ellipse(r.x, r.y + 14, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+          drawGlow(r.x, r.y + bob, near ? 44 : 30, r.color + '88');
+
+          // Anel de destaque ao redor do item
+          ctx.strokeStyle = near ? '#fef08a' : r.color;
+          ctx.lineWidth = near ? 2.5 : 1.6;
+          ctx.beginPath();
+          ctx.ellipse(r.x, r.y + 12, near ? 21 : 17, near ? 9 : 7, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Medalhão/ícone do recurso
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          ctx.beginPath(); ctx.arc(r.x, r.y + bob, 14, 0, Math.PI * 2); ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(r.icon, r.x, r.y + bob + 1);
+          ctx.textBaseline = 'alphabetic';
+
+          // Nome curto acima para facilitar localização
+          ctx.font = 'bold 10px Plus Jakarta Sans, sans-serif';
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.lineWidth = 3;
+          const label = r.name.split(' ')[0];
+          ctx.strokeText(label, r.x, r.y - 20 + bob);
+          ctx.fillStyle = near ? '#fef08a' : '#f8fafc';
+          ctx.fillText(label, r.x, r.y - 20 + bob);
+        }
+      }
+
+      // Town NPCs & Online Travelers
+      if (state.zone === 'town') {
+        for (const npc of TOWN_NPCS) {
+          drawAnimeCharacter(npc.x, npc.y, 'Guerreiro', 0, { x: 0, y: 1 }, false, {
+            hair: npc.hair,
+            hairShade: '#0f172a',
+            hairLight: '#f8fafc',
+            outfit: npc.outfit,
+            trim: '#f5d076',
+            cape: npc.color,
+            gem: npc.color
+          });
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.font = 'bold 11px Plus Jakarta Sans, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeText(npc.name, npc.x, npc.y - 34);
+          ctx.fillText(npc.name, npc.x, npc.y - 34);
+          if (Math.hypot(state.player.x - npc.x, state.player.y - npc.y) < 75) {
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText('✦', npc.x, npc.y - 48 + Math.sin(Date.now() * 0.008) * 3);
+          }
+        }
+        for (const peer of state.peers) {
+          const moving = Math.hypot(peer.tx - peer.x, peer.ty - peer.y) >= 6;
+          drawAnimeCharacter(peer.x, peer.y, peer.cls, moving ? Date.now() * 0.012 : 0, { x: peer.tx - peer.x, y: 1 });
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 10px Plus Jakarta Sans, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(peer.name, peer.x, peer.y - 32);
+          if (peer.bubble) {
+            ctx.fillStyle = 'rgba(20, 26, 42, 0.9)';
+            ctx.strokeStyle = 'rgba(245, 208, 118, 0.5)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(peer.x - 66, peer.y - 60, 132, 22, 8); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '10px Plus Jakarta Sans, sans-serif';
+            ctx.fillText(peer.bubble, peer.x, peer.y - 45);
+          }
+        }
+      }
+
+      // Jogadores reais conectados na mesma zona (via BroadcastChannel ou WebSocket)
+      for (const id of Object.keys(state.remotePlayers)) {
+        const rp = state.remotePlayers[id];
+        if (rp.zone !== state.zone) continue;
+        drawAnimeCharacter(rp.x, rp.y, rp.cls || 'Guerreiro', rp.walkPhase || 0, rp.facing || { x: 0, y: 1 });
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = 'bold 10px Plus Jakarta Sans, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`★ ${rp.name}`, rp.x, rp.y - 32);
+        if (rp.chatBubble) {
+          ctx.fillStyle = 'rgba(20, 26, 42, 0.92)';
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(rp.x - 68, rp.y - 62, 136, 22, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ecfdf5';
+          ctx.font = '10px Plus Jakarta Sans, sans-serif';
+          ctx.fillText(rp.chatBubble, rp.x, rp.y - 47);
+        }
+      }
+
+      // Dungeon Enemies
+      if (state.zone === 'dungeon') {
+        for (const e of state.enemies) {
+          const hop = Math.abs(Math.sin(Date.now() * 0.006 + e.x)) * 6;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.beginPath(); ctx.ellipse(e.x, e.y + 16, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+          if (e.hitFlash > 0) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(e.x, e.y - hop, 15, 0, Math.PI * 2); ctx.fill();
+          } else if (e.kind.includes('Slime')) {
+            // Genshin-style Anemo Slime with little wings
+            drawGlow(e.x, e.y - hop, 28, 'rgba(52, 211, 153, 0.35)');
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.arc(e.x, e.y - hop, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#a7f3d0'; ctx.beginPath(); ctx.arc(e.x - 5, e.y - 5 - hop, 3.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(e.x - 5, e.y - 2 - hop, 3, 3); ctx.fillRect(e.x + 3, e.y - 2 - hop, 3, 3);
+          } else if (e.kind.includes('Guarda')) {
+            // Ruin Guard with glowing cyclops core
+            ctx.fillStyle = '#78716c';
+            ctx.beginPath(); ctx.roundRect(e.x - 17, e.y - 18, 34, 32, 7); ctx.fill();
+            drawGlow(e.x, e.y - 3, 28, 'rgba(245, 158, 11, 0.65)');
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(e.x, e.y - 3, 6.5, 0, Math.PI * 2); ctx.fill();
+          } else {
+            // Abyss Mage
+            drawGlow(e.x, e.y - hop, 32, 'rgba(167, 139, 250, 0.45)');
+            ctx.fillStyle = '#6d28d9';
+            ctx.beginPath(); ctx.arc(e.x, e.y - 6 - hop, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(e.x - 5, e.y - 8 - hop, 3, 3); ctx.fillRect(e.x + 3, e.y - 8 - hop, 3, 3);
+          }
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+          ctx.fillRect(e.x - 18, e.y - 28, 36, 4.5);
+          ctx.fillStyle = '#fb7185';
+          ctx.fillRect(e.x - 18, e.y - 28, 36 * Math.max(0, e.hp / e.hpMax), 4.5);
+        }
+      }
+
+      // Player
+      const p = state.player;
+      const rank = getRank(p.rep);
+      if (rank.aura) {
+        ctx.strokeStyle = rank.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 24 + Math.sin(Date.now() * 0.006) * 2, 0, Math.PI * 2); ctx.stroke();
+      }
+      drawAnimeCharacter(p.x, p.y, p.cls, p.walkPhase, p.facing, p.invuln > 0);
+
+      // Elemental Sword/Catalyst Slash Arc
+      if (p.attackAnim > 0) {
+        const ang = Math.atan2(p.facing.y, p.facing.x);
+        ctx.strokeStyle = CLASSES[p.cls].slashColor;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 42 + CLASSES[p.cls].rangeBonus * 0.4, ang - 0.95, ang + 0.95);
+        ctx.stroke();
+      }
+
+      // Player Name & Chat Bubble
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.font = 'bold 11px Plus Jakarta Sans, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText(p.name, p.x, p.y - 34);
+      ctx.fillText(p.name, p.x, p.y - 34);
+
+      if (p.chatBubble) {
+        ctx.fillStyle = 'rgba(20, 26, 42, 0.92)';
+        ctx.strokeStyle = '#f5d076';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(p.x - 68, p.y - 66, 136, 22, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '11px Plus Jakarta Sans, sans-serif';
+        ctx.fillText(p.chatBubble, p.x, p.y - 51);
+      }
+
+      // Ambient Dandelion Seeds & Elemental Wisps
+      for (const ap of ambientParticles) {
+        ctx.fillStyle = state.zone === 'dungeon' ? 'rgba(125, 211, 252, 0.7)' : 'rgba(255, 255, 255, 0.75)';
+        ctx.beginPath(); ctx.arc(ap.x, ap.y, ap.size, 0, Math.PI * 2); ctx.fill();
+      }
+
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life * 2);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const ft of state.floatingTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.font = 'bold 15px Plus Jakarta Sans, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      // Golden Hour / Starry Night Atmospheric Grading
+      if (isSunset) {
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+        ctx.fillRect(0, 0, w, h);
+      } else if (isNight) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0);
+      lastTime = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---------------- INPUT BINDINGS ----------------
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === document.getElementById('chatInput') ||
+          document.activeElement === document.getElementById('playerNameInput')) return;
+      const k = e.key.toLowerCase();
+      state.keys[k] = true;
+      if (k === 'e') tryInteract();
+      if (k === ' ') { e.preventDefault(); performAttack(); }
+      if (k === 'c') state.paused ? closeModal() : openCraftingModal();
+      if (k === '1') useSlot(0);
+      if (k === '2') useSlot(1);
+    });
+    window.addEventListener('keyup', (e) => { state.keys[e.key.toLowerCase()] = false; });
+
+    document.querySelectorAll('.hotbar-slot').forEach(btn => {
+      btn.addEventListener('click', () => useSlot(Number(btn.dataset.slot)));
+    });
+    document.getElementById('btnCraft').addEventListener('click', openCraftingModal);
+    document.getElementById('btnMap').addEventListener('click', openZoneTravel);
+    document.getElementById('btnMulti').addEventListener('click', openMultiplayerModal);
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('btnAttack').addEventListener('click', performAttack);
+    document.getElementById('btnInteractMobile').addEventListener('click', tryInteract);
+    document.getElementById('btnEmote').addEventListener('click', () => {
+      const emotes = ['✦ Ad astra!', '🍃 Que o vento guie!', '🔥 Vamos!', '💎 Tesouro à vista!'];
+      state.player.chatBubble = emotes[Math.floor(Math.random() * emotes.length)];
+      state.player.chatTimer = 3.0;
+      addChat(state.player.name, state.player.chatBubble);
+      broadcastPlayerState(state.player.chatBubble);
+    });
+    document.getElementById('btnMute').addEventListener('click', (e) => {
+      AudioSys.muted = !AudioSys.muted;
+      e.target.textContent = AudioSys.muted ? '🔇' : '🔊';
+    });
+
+    function sendChat() {
+      const input = document.getElementById('chatInput');
+      const txt = input.value.trim();
+      if (!txt) return;
+      state.player.chatBubble = txt;
+      state.player.chatTimer = 4.0;
+      addChat(state.player.name, txt);
+      broadcastPlayerState(txt);
+      input.value = '';
+      input.blur();
+    }
+    document.getElementById('chatSendBtn').addEventListener('click', sendChat);
+    document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+    document.querySelectorAll('.class-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.class-btn').forEach(b => {
+          b.classList.remove('active', 'border-2', 'border-amber-300', 'bg-rose-500/20', 'bg-emerald-500/20', 'bg-indigo-500/20');
+          b.classList.add('border', 'border-slate-500/60', 'bg-slate-900/40');
+        });
+        btn.classList.add('active', 'border-2', 'border-amber-300', 'bg-sky-500/20');
+        btn.classList.remove('border-slate-500/60', 'bg-slate-900/40');
+        state.selectedClass = btn.dataset.class;
+      });
+    });
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      AudioSys.init();
+      const loaded = loadGame();
+      const nameVal = document.getElementById('playerNameInput').value.trim() || 'Viajante';
+      if (!loaded) {
+        const cls = CLASSES[state.selectedClass];
+        state.player.name = nameVal;
+        state.player.cls = state.selectedClass;
+        state.player.hpMax = 100 + cls.hpBonus;
+        state.player.hp = state.player.hpMax;
+        state.player.enMax = 100 + cls.enBonus;
+        state.player.en = state.player.enMax;
+      } else {
+        state.player.name = nameVal;
+        toast(`Jornada retomada! Dia ${state.day}`, 'text-emerald-200');
+      }
+      initPeers();
+      spawnForestResources();
+      spawnDungeonEnemies();
+      state.started = true;
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('hudTop').classList.remove('hidden');
+      document.getElementById('hudBottom').classList.remove('hidden');
+      updateHUD();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
